@@ -1074,12 +1074,15 @@
     return next;
   }
 
-  function conflictConfirmPayload(conflicts, action) {
+  function conflictConfirmPayload(conflicts, action, message) {
     var first = (conflicts && conflicts[0]) || {};
     return ok({
       status: "replace_confirm_required",
       action: action,
-      message: "目的地已有同名項目，確認後將刪除舊檔再完成操作。",
+      reason: message ? "feature_slot_or_name" : "same_name",
+      message:
+        message ||
+        "目的地已有同名項目，確認後將刪除舊檔再完成操作。",
       existingFile: {
         fileName: first.original_name || first.name || null,
         fileId: first.id || null,
@@ -1090,6 +1093,33 @@
         return String(hit.id);
       })
     });
+  }
+
+  function listActiveFeatureUploads(ctx) {
+    return pb.collection(C.uploads).getFullList({
+      filter:
+        'club="' +
+        ctx.club.id +
+        '" && upload_kind="feature" && (status="completed" || status="uploaded")',
+      sort: "-created"
+    });
+  }
+
+  function mergeUploadConflictRows_() {
+    var byId = {};
+    var merged = [];
+    for (var i = 0; i < arguments.length; i += 1) {
+      (arguments[i] || []).forEach(function (row) {
+        if (!row || !row.id) return;
+        var st = String(row.status || "").toLowerCase();
+        if (st !== "completed" && st !== "uploaded") return;
+        var id = String(row.id);
+        if (byId[id]) return;
+        byId[id] = true;
+        merged.push(row);
+      });
+    }
+    return merged;
   }
 
   function listUploadsByNameInFolder(ctx, folderId, name, exceptId) {
@@ -1533,38 +1563,57 @@
                 return ok({ alreadyComplete: true, status: "completed", files: [mapUploadFile(row)] });
               }
             }
-            return listUploadsByNameInFolder(ctx, safeDest, fileName).then(function (conflicts) {
-              var blockers = (conflicts || []).filter(function (hit) {
-                var st = String(hit.status || "").toLowerCase();
-                return st === "completed" || st === "uploaded";
-              });
-              if (blockers.length && !confirmReplace) {
-                return conflictConfirmPayload(blockers, "upload");
-              }
-              var clearConflicts =
-                blockers.length && confirmReplace
-                  ? deleteConflictUploads(blockers)
-                  : Promise.resolve();
-              return clearConflicts.then(function () {
-                pendingUploads[attempt] = {
-                  activityId: ctx.activity.id,
-                  clubId: ctx.club.id,
-                  studentId: ctx.user.uid,
-                  folderId: safeDest,
-                  uploadKind: kind,
-                  fileName: fileName,
-                  size: Number((data && data.size) || 0),
-                  mimeType: String((data && data.mimeType) || "")
-                };
-                return ok({
-                  status: "ready",
-                  pbDirectUpload: true,
-                  clientAttemptId: attempt,
-                  fileName: pendingUploads[attempt].fileName,
-                  destinationFolderId: safeDest,
-                  uploadUrl: "pb://direct/" + attempt
-                });
-              });
+            /*
+             * 特色：每社一檔（跨檔名）。評選：仍只擋同名。
+             */
+            var featurePromise =
+              kind === "feature"
+                ? listActiveFeatureUploads(ctx)
+                : Promise.resolve([]);
+            return featurePromise.then(function (featureRows) {
+              return listUploadsByNameInFolder(ctx, safeDest, fileName).then(
+                function (nameConflicts) {
+                  var blockers = mergeUploadConflictRows_(
+                    featureRows,
+                    nameConflicts
+                  );
+                  if (blockers.length && !confirmReplace) {
+                    var featureMsg =
+                      kind === "feature"
+                        ? "此社團已有特色檔（每社僅限一檔）。確認後將刪除既有特色檔再上傳新檔。"
+                        : "";
+                    return conflictConfirmPayload(
+                      blockers,
+                      "upload",
+                      featureMsg || undefined
+                    );
+                  }
+                  var clearConflicts =
+                    blockers.length && confirmReplace
+                      ? deleteConflictUploads(blockers)
+                      : Promise.resolve();
+                  return clearConflicts.then(function () {
+                    pendingUploads[attempt] = {
+                      activityId: ctx.activity.id,
+                      clubId: ctx.club.id,
+                      studentId: ctx.user.uid,
+                      folderId: safeDest,
+                      uploadKind: kind,
+                      fileName: fileName,
+                      size: Number((data && data.size) || 0),
+                      mimeType: String((data && data.mimeType) || "")
+                    };
+                    return ok({
+                      status: "ready",
+                      pbDirectUpload: true,
+                      clientAttemptId: attempt,
+                      fileName: pendingUploads[attempt].fileName,
+                      destinationFolderId: safeDest,
+                      uploadUrl: "pb://direct/" + attempt
+                    });
+                  });
+                }
+              );
             });
           });
         });
@@ -1674,12 +1723,26 @@
         opts && opts.signal
       ).then(function (rec) {
         delete pendingUploads[attempt];
-        return listClubDriveUploads().then(function (listed) {
-          return {
-            alreadyComplete: false,
-            files: (listed.data && listed.data.files) || [mapUploadFile(rec)],
-            file: mapUploadFile(rec)
-          };
+        /*
+         * Race guard：兩次 prepare 同時通過時，建檔後仍只保留本筆特色檔。
+         */
+        var prune =
+          uploadKind === "feature"
+            ? listActiveFeatureUploads(ctx).then(function (rows) {
+                var others = (rows || []).filter(function (row) {
+                  return String(row.id) !== String(rec.id);
+                });
+                return deleteConflictUploads(others);
+              })
+            : Promise.resolve();
+        return prune.then(function () {
+          return listClubDriveUploads().then(function (listed) {
+            return {
+              alreadyComplete: false,
+              files: (listed.data && listed.data.files) || [mapUploadFile(rec)],
+              file: mapUploadFile(rec)
+            };
+          });
         });
       });
     });

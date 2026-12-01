@@ -2934,11 +2934,24 @@
     var box = $("driveReplaceConfirm");
     var detail = $("driveReplaceDetail");
     var existing = (payload && payload.existingFile) || {};
+    var conflictCount =
+      Array.isArray(payload && payload.conflictFileIds)
+        ? payload.conflictFileIds.length
+        : 0;
+    var isFeatureSlot =
+      activeKind === "feature" ||
+      /特色檔|每社僅限一檔/.test(String((payload && payload.message) || ""));
     if (detail) {
       detail.textContent =
-        "原檔：" + (existing.fileName || "（未知）") +
-        (existing.size != null ? "（" + existing.size + " bytes）" : "") +
-        "。確認後才會以新檔取代；取消則保留舊檔。" +
+        (
+          isFeatureSlot
+            ? "已有特色檔：" + (existing.fileName || "（未知）") +
+              (conflictCount > 1 ? "等 " + conflictCount + " 個" : "") +
+              "。確認後會刪除既有特色檔再上傳新檔（每社僅限一檔）；取消則保留舊檔。"
+            : "原檔：" + (existing.fileName || "（未知）") +
+              (existing.size != null ? "（" + existing.size + " bytes）" : "") +
+              "。確認後才會以新檔取代；取消則保留舊檔。"
+        ) +
         (queueItem && queueItem.destinationLabel
           ? " 目的地：" + queueItem.destinationLabel + "。"
           : "");
