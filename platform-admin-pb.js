@@ -2533,7 +2533,10 @@
       .join("; ");
     var blob = (base + " " + fields).toLowerCase();
     if (/only superusers|didn't match.*rule|does not match.*rule|forbidden|permission/i.test(blob)) {
-      return "沒有權限新增評審（請確認已套用 hksp_staff create ACL，且登入帳號為 active admin）。";
+      return "沒有權限寫入評審帳號（請確認已套用 hksp_staff create／manage ACL，且登入帳號為 active admin）。";
+    }
+    if (/failed to update record|oldpassword|old_password|validation_required/i.test(blob)) {
+      return "無法重設密碼（需 hksp_staff manage ACL；新密碼至少 8 字元）。";
     }
     if (/email:.*unique|validation_not_unique|value must be unique/i.test(blob)) {
       return "此登入帳號已被使用（不可與管理帳或其他評審重複），請改用另一個帳號。";
@@ -2614,6 +2617,9 @@
     var id = String(data.id || data.judgeId || "").trim();
     var password = String(data.password || data.newPassword || "");
     if (!id || !password) return fail("缺少評審或新密碼。");
+    if (password.length < 8) {
+      return fail("新密碼至少 8 個字元。", "JUDGE_PASSWORD_TOO_SHORT");
+    }
     try {
       await pb().collection(C().staff).update(id, {
         password: password,
@@ -2621,7 +2627,7 @@
       });
       return ok({ id: id });
     } catch (e) {
-      return fail((e && e.message) || "重設評審密碼失敗。");
+      return fail(staffWriteErrorMessage_(e, "重設評審密碼失敗。"), "JUDGE_PASSWORD_RESET_FAILED");
     }
   }
 

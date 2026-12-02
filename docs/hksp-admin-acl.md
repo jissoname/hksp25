@@ -26,10 +26,10 @@
 
 規則字串以 `scripts/pb-setup-hksp.ps1` 為準；可用 `scripts/pb-apply-admin-acl.ps1` 冪等套用到 live。
 
-| Collection | list / view | create | update | delete |
-|---|---|---|---|---|
-| `hksp_staff` | 已登入且 active 的 staff 可 list；view 限本人，或 admin／service | **admin**（僅可建 `judge`／`service`） | 本人，或 admin | **僅 A 層**（`null`） |
-| `hksp_students` | 本人或任一 active staff | 公開自助註冊（`""`） | 本人或 admin | **admin 或本人**（硬刪釋放學號；殘留用後台清除） |
+| Collection | list / view | create | update | manage | delete |
+|---|---|---|---|---|---|
+| `hksp_staff` | 已登入且 active 的 staff 可 list；view 限本人，或 admin／service | **admin**（僅可建 `judge`／`service`） | 本人，或 admin | **admin**（可不帶 oldPassword 重設評審密碼） | **僅 A 層**（`null`） |
+| `hksp_students` | 本人或任一 active staff | 公開自助註冊（`""`） | 本人或 admin | **admin**（重設學生密碼） | **admin 或本人**（硬刪釋放學號；殘留用後台清除） |
 | `hksp_activities` | active 公開，或任一 active staff | **admin** | **admin** | **admin** |
 | `hksp_clubs` | active 公開，或任一 active staff | **admin** | **admin** | **admin** |
 | `hksp_memberships` | staff 或本人學生 | 學生自綁（`student` 必須＝本人）或 **admin** | **admin** | **admin** |

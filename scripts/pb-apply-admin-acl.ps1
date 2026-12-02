@@ -1,6 +1,7 @@
 ﻿# Apply / refresh HKSP collection API rules for staff admin ACL.
 # Requires PocketBase _superusers creds in repo-root .env (PB_ADMIN_*).
-# Idempotent: only patches list/view/create/update/delete rules.
+# Idempotent: patches list/view/create/update/delete rules;
+# auth collections also get manageRule (password reset without oldPassword).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $envFile = Join-Path $root '.env'
@@ -67,6 +68,8 @@ $Acl = @{
     # 限制 body.role，避免前台 admin 自我複製更高權限帳。
     createRule = "$Admin && (@request.body.role = `"judge`" || @request.body.role = `"service`")"
     updateRule = "id = @request.auth.id || ($Admin)"
+    # Manage = 可不帶 oldPassword 重設他人密碼（updateRule 不夠）。
+    manageRule = $Admin
     deleteRule = $null
   }
   hksp_students = @{
@@ -74,6 +77,8 @@ $Acl = @{
     viewRule   = "id = @request.auth.id || ($Staff)"
     createRule = ''
     updateRule = "id = @request.auth.id || ($Admin)"
+    # 業務超管重設學生密碼（生日／臨時密碼）需 manage。
+    manageRule = $Admin
     # Admin hard-delete frees student_id for re-register; self-delete after login.
     deleteRule = "$Admin || id = @request.auth.id"
   }

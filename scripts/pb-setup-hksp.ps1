@@ -124,6 +124,7 @@ $staff = Ensure-Collection @{
   viewRule = 'id = @request.auth.id || (@request.auth.collectionName = "hksp_staff" && @request.auth.active = true && (@request.auth.role = "admin" || @request.auth.role = "service"))'
   createRule = '@request.auth.collectionName = "hksp_staff" && @request.auth.role = "admin" && @request.auth.active = true && (@request.body.role = "judge" || @request.body.role = "service")'
   updateRule = 'id = @request.auth.id || (@request.auth.collectionName = "hksp_staff" && @request.auth.role = "admin" && @request.auth.active = true)'
+  manageRule = '@request.auth.collectionName = "hksp_staff" && @request.auth.role = "admin" && @request.auth.active = true'
   deleteRule = $null
   fields = @(
     (TextField 'name' $true 80)
@@ -144,6 +145,7 @@ $students = Ensure-Collection @{
   viewRule = 'id = @request.auth.id || (@request.auth.collectionName = "hksp_staff" && @request.auth.active = true)'
   createRule = ''   # public self-registration
   updateRule = 'id = @request.auth.id || (@request.auth.collectionName = "hksp_staff" && @request.auth.role = "admin" && @request.auth.active = true)'
+  manageRule = '@request.auth.collectionName = "hksp_staff" && @request.auth.role = "admin" && @request.auth.active = true'
   deleteRule = '(@request.auth.collectionName = "hksp_staff" && @request.auth.role = "admin" && @request.auth.active = true) || id = @request.auth.id'
   fields = @(
     (TextField 'student_id' $true 20)
