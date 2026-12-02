@@ -2453,6 +2453,18 @@
       locked: status === "submitted",
       reopened: reopened,
       hasRecord: !!row,
+      // Compat with admin.html openRawScore (expects truthy `record` to render detail).
+      record: row
+        ? {
+            id: row.id,
+            score: Number(row.score) || 0,
+            status: row.status || "",
+            revision: Number(row.revision) || 1,
+            submittedAt: row.submitted_at || null,
+            updatedAt: row.updated || null,
+            answers: answers
+          }
+        : null,
       staleDraft: false,
       submissionRevision: row ? Number(row.revision) || 1 : null,
       submittedAt: row && row.submitted_at ? row.submitted_at : null,
