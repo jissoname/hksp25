@@ -12428,8 +12428,15 @@ list.innerHTML=rows.map(function(c){
 const id=String(c.id||"");
 const open=!!expanded[id];
 const files=Array.isArray(c.files)?c.files:[];
+/*
+ * Do not embed JSON.stringify(id) inside onclick="...":
+ * the extra double quotes terminate the attribute early and the click does nothing.
+ */
 const fileHtml=open
-? files.map(function(f, idx){
+?(
+files.length
+?
+files.map(function(f, idx){
 return (
 '<div class="list-row" style="margin-top:8px;background:#f8fafc">'+
 '<div><div class="list-title">'+esc(f.fileName||f.name||"file")+'</div>'+
@@ -12438,8 +12445,8 @@ formatBytesShort_(f.sizeBytes||f.size)+
 ' · '+formatTaipeiShort_(f.uploadedAt||f.createdAt)+
 '</div></div>'+
 '<div class="row-actions">'+
-'<button type="button" class="btn btn-primary" onclick="downloadFeatureUploadFile_('+
-JSON.stringify(id)+','+Number(idx)+
+'<button type="button" class="btn btn-primary" onclick="downloadFeatureUploadFile_(\''+
+attr(id)+'\','+Number(idx)+
 ')">下載</button>'+
 (f.fileUrl||f.webViewLink
 ?('<a class="btn" href="'+esc(f.fileUrl||f.webViewLink)+'" target="_blank" rel="noopener noreferrer">開啟</a>')
@@ -12447,9 +12454,12 @@ JSON.stringify(id)+','+Number(idx)+
 '</div></div>'
 );
 }).join("")
+:
+'<div class="list-sub" style="margin-top:8px">此社團目前沒有可下載的特色檔。</div>'
+)
 : "";
 return (
-'<div class="list-row" style="display:block">'+
+'<div class="feature-upload-club" style="display:flex;flex-direction:column;gap:0;padding:11px;border:1px solid var(--bd);border-radius:10px;background:#fff">'+
 '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">'+
 '<div><div class="list-title">'+esc(c.name||"—")+' <span class="badge b-draft">特色 '+(Number(c.fileCount)||files.length)+'</span></div>'+
 '<div class="list-sub">'+
@@ -12457,9 +12467,9 @@ esc(c.category||"—")+' · '+esc(c.permanentClubId||"—")+
 (c.latestUploadedAt?(" · 最近 "+formatTaipeiShort_(c.latestUploadedAt)):"")+
 '</div></div>'+
 '<div class="row-actions">'+
-'<button type="button" class="btn btn-primary" onclick="toggleFeatureUploadClub_('+
-JSON.stringify(id)+
-')">'+(open?"收合":"展開下載")+'</button>'+
+'<button type="button" class="btn btn-primary" onclick="toggleFeatureUploadClub_(\''+
+attr(id)+
+'\')">'+(open?"收合":"展開下載")+'</button>'+
 '</div></div>'+
 fileHtml+
 '</div>'
